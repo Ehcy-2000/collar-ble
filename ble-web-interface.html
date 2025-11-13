@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang='es'>
+<head>
+  <meta charset='UTF-8'>
+  <meta name='viewport' content='width=device-width, initial-scale=1.0'>
+  <title>Collar BLE - Perro</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+    .container {
+      background: white;
+      border-radius: 24px;
+      padding: 32px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      max-width: 420px;
+      width: 100%;
+    }
+    h1 {
+      color: #333;
+      text-align: center;
+      margin-bottom: 16px;
+      font-size: 28px;
+    }
+    .emoji {
+      font-size: 56px;
+      text-align: center;
+      margin-bottom: 20px;
+      animation: bounce 2s infinite;
+    }
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-10px); }
+    }
+    .btn-connect {
+      width: 100%;
+      padding: 16px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-bottom: 24px;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .btn-connect:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(102,126,234,0.4);
+    }
+    .btn-connect:active {
+      transform: translateY(0);
+    }
+    .btn-connect:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+    .info-card {
+      background: #f8f9fa;
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 20px;
+      text-align: center;
+      display: none;
+    }
+    .info-card.visible {
+      display: block;
+      animation: fadeIn 0.5s;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .distancia {
+      font-size: 56px;
+      font-weight: bold;
+      color: #667eea;
+      margin: 8px 0;
+    }
+    .estado {
+      display: inline-block;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-weight: 600;
+      margin-top: 8px;
+    }
+    .estado.cerca { background: #d4edda; color: #155724; }
+    .estado.lejos { background: #cce5ff; color: #004085; }
+    .estado.desconectado { background: #f8d7da; color: #721c24; }
+    .control {
+      margin: 24px 0;
+      display: none;
+    }
+    .control.visible {
+      display: block;
+    }
+    .control label {
+      display: block;
+      color: #666;
+      font-weight: 600;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+    .slider-container {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    input[type='range'] {
+      flex: 1;
+      height: 8px;
+      border-radius: 4px;
+      background: #e0e0e0;
+      outline: none;
+      -webkit-appearance: none;
+    }
+    input[type='range']::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #667eea;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(102,126,234,0.4);
+    }
+    input[type='range']::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #667eea;
+      cursor: pointer;
+      border: none;
+    }
+    .valor-brillo {
+      min-width: 50px;
+      text-align: center;
+      font-weight: bold;
+      color: #667eea;
+      font-size: 18px;
+    }
+    .info-tecnica {
+      background: #e8eaf6;
+      border-radius: 12px;
+      padding: 16px;
+      font-size: 13px;
+      color: #5e35b1;
+      display: none;
+    }
+    .info-tecnica.visible {
+      display: block;
+    }
+    .info-tecnica div {
+      margin: 6px 0;
+    }
+    .alert {
+      background: #fff3cd;
+      border: 1px solid #ffc107;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 16px;
+      font-size: 13px;
+      color: #856404;
+    }
+    .status-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 6px;
+      animation: pulse 2s infinite;
+    }
+    .status-dot.connected { background: #28a745; }
+    .status-dot.disconnected { background: #dc3545; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+  </style>
+</head>
+<body>
+  <div class='container'>
+    <div class='emoji' id='emoji'>🐕</div>
+    <h1>Collar BLE para Perro</h1>
+    
+    <div class='alert'>
+      <strong>📱 Requisitos:</strong> Chrome o Edge en Android. iOS Safari no soporta Web Bluetooth.
+    </div>
+    
+    <button class='btn-connect' id='btnConnect' onclick='conectarBLE()'>
+      🔵 Conectar por Bluetooth
+    </button>
+    
+    <div class='info-card' id='infoCard'>
+      <div style='color: #666; font-size: 14px;'>Distancia estimada</div>
+      <div class='distancia' id='distancia'>--</div>
+      <div style='color: #999; font-size: 14px;'>metros</div>
+      <div class='estado desconectado' id='estado'>
+        <span class='status-dot disconnected'></span>
+        Desconectado
+      </div>
+    </div>
+    
+    <div class='control' id='controlBrillo'>
+      <label>Brillo de los LEDs</label>
+      <div class='slider-container'>
+        <input type='range' id='brillo' min='10' max='255' value='80' oninput='cambiarBrillo(this.value)'>
+        <span class='valor-brillo' id='valorBrillo'>80</span>
+      </div>
+    </div>
+    
+    <div class='info-tecnica' id='infoTecnica'>
+      <div><strong>RSSI:</strong> <span id='rssi'>--</span> dBm</div>
+      <div><strong>Estado:</strong> <span id='estadoTexto'>Desconectado</span></div>
+      <div><strong>Batería BLE:</strong> Consumo ultra bajo (~20-30h)</div>
+    </div>
+  </div>
+
+  <script>
+    let bleDevice = null;
+    let bleServer = null;
+    let rxCharacteristic = null;
+    let txCharacteristic = null;
+    let connected = false;
+
+    const SERVICE_UUID = '4fafc201-1fb5-459e-8fcc-c5c9c331914b';
+    const RX_UUID = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
+    const TX_UUID = 'beb5483f-36e1-4688-b7f5-ea07361b26a8';
+
+    async function conectarBLE() {
+      if (!navigator.bluetooth) {
+        alert('❌ Tu navegador no soporta Web Bluetooth.\n\nUsa Chrome o Edge en Android.');
+        return;
+      }
+
+      try {
+        const btn = document.getElementById('btnConnect');
+        btn.disabled = true;
+        btn.textContent = 'Buscando...';
+
+        // Solicitar dispositivo BLE
+        bleDevice = await navigator.bluetooth.requestDevice({
+          filters: [{ name: 'CollarPerro_BLE' }],
+          optionalServices: [SERVICE_UUID]
+        });
+
+        console.log('Dispositivo encontrado:', bleDevice.name);
+        btn.textContent = 'Conectando...';
+
+        // Conectar al servidor GATT
+        bleServer = await bleDevice.gatt.connect();
+        console.log('Conectado al servidor GATT');
+
+        // Obtener servicio
+        const service = await bleServer.getPrimaryService(SERVICE_UUID);
+        console.log('Servicio obtenido');
+
+        // Obtener características
+        rxCharacteristic = await service.getCharacteristic(RX_UUID);
+        txCharacteristic = await service.getCharacteristic(TX_UUID);
+
+        // Suscribirse a notificaciones
+        await txCharacteristic.startNotifications();
+        txCharacteristic.addEventListener('characteristicvaluechanged', handleNotification);
+
+        connected = true;
+        btn.textContent = '✓ Conectado';
+        btn.style.background = '#28a745';
+        
+        // Mostrar elementos
+        document.getElementById('infoCard').classList.add('visible');
+        document.getElementById('controlBrillo').classList.add('visible');
+        document.getElementById('infoTecnica').classList.add('visible');
+
+        // Enviar ping inicial con RSSI
+        await enviarPingConRSSI();
+        
+        // Enviar RSSI periódicamente
+        setInterval(enviarPingConRSSI, 2000);
+
+        // Manejar desconexión
+        bleDevice.addEventListener('gattserverdisconnected', onDisconnected);
+
+      } catch (error) {
+        console.error('Error:', error);
+        alert('Error al conectar: ' + error.message);
+        const btn = document.getElementById('btnConnect');
+        btn.disabled = false;
+        btn.textContent = '🔵 Conectar por Bluetooth';
+      }
+    }
+
+    function handleNotification(event) {
+      const value = new TextDecoder().decode(event.target.value);
+      console.log('Datos recibidos:', value);
+
+      try {
+        const data = JSON.parse(value);
+        
+        // Actualizar distancia
+        document.getElementById('distancia').textContent = data.distancia.toFixed(1);
+        
+        // Actualizar RSSI
+        document.getElementById('rssi').textContent = data.rssi;
+        
+        // Actualizar estado
+        const estadoDiv = document.getElementById('estado');
+        const estadoTexto = document.getElementById('estadoTexto');
+        const emoji = document.getElementById('emoji');
+        
+        estadoDiv.className = 'estado';
+        const dot = estadoDiv.querySelector('.status-dot');
+        
+        if (data.estado === 'CERCA') {
+          estadoDiv.classList.add('cerca');
+          dot.className = 'status-dot connected';
+          estadoDiv.innerHTML = '<span class="status-dot connected"></span>✓ Cerca';
+          estadoTexto.textContent = 'Conectado y cerca';
+          emoji.textContent = '🐕💚';
+        } else if (data.estado === 'LEJOS') {
+          estadoDiv.classList.add('lejos');
+          dot.className = 'status-dot connected';
+          estadoDiv.innerHTML = '<span class="status-dot connected"></span>↔ Lejos';
+          estadoTexto.textContent = 'Conectado pero lejos';
+          emoji.textContent = '🐕💙';
+        } else {
+          estadoDiv.classList.add('desconectado');
+          dot.className = 'status-dot disconnected';
+          estadoDiv.innerHTML = '<span class="status-dot disconnected"></span>✗ Desconectado';
+          estadoTexto.textContent = 'Sin conexión';
+          emoji.textContent = '🐕❤️';
+        }
+
+      } catch (e) {
+        console.error('Error parseando JSON:', e);
+      }
+    }
+
+    async function enviarComando(comando) {
+      if (!connected || !rxCharacteristic) return;
+
+      try {
+        const encoder = new TextEncoder();
+        await rxCharacteristic.writeValue(encoder.encode(comando));
+        console.log('Comando enviado:', comando);
+      } catch (error) {
+        console.error('Error enviando comando:', error);
+      }
+    }
+
+    async function enviarPingConRSSI() {
+      if (!connected || !bleDevice) return;
+      
+      try {
+        // Intentar obtener RSSI del dispositivo
+        if (bleDevice.gatt && bleDevice.gatt.connected) {
+          // Nota: Web Bluetooth API no expone RSSI directamente
+          // Enviamos un valor simulado basado en la conexión
+          await enviarComando('PING');
+          // En una implementación completa, necesitarías una extensión del navegador
+        }
+      } catch (error) {
+        console.log('No se pudo obtener RSSI');
+      }
+    }
+
+    function cambiarBrillo(valor) {
+      document.getElementById('valorBrillo').textContent = valor;
+      enviarComando('BRILLO:' + valor);
+    }
+
+    function onDisconnected() {
+      connected = false;
+      console.log('Dispositivo desconectado');
+      
+      const btn = document.getElementById('btnConnect');
+      btn.disabled = false;
+      btn.textContent = '🔵 Reconectar';
+      btn.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+      
+      document.getElementById('estado').innerHTML = '<span class="status-dot disconnected"></span>✗ Desconectado';
+      document.getElementById('estadoTexto').textContent = 'Desconectado';
+    }
+
+    // Mantener pantalla activa
+    let wakeLock = null;
+    async function solicitarWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLock = await navigator.wakeLock.request('screen');
+          console.log('Wake Lock activado');
+        }
+      } catch (err) {
+        console.log('Wake Lock no disponible');
+      }
+    }
+
+    // Solicitar wake lock cuando se conecta
+    document.getElementById('btnConnect').addEventListener('click', () => {
+      setTimeout(solicitarWakeLock, 2000);
+    });
+  </script>
+</body>
+</html>
